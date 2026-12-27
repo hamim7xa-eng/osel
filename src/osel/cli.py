@@ -286,8 +286,8 @@ def cmd_import_scores(args: argparse.Namespace) -> int:
             _out(f"Also written to {args.output}")
         lines = _next_commands(args, record.run_id)
         if lines is not None:
-            _out("\nNext, compare it with your other run: put its file or run id in place of OLD.json or NEW.json."
-                 " The old run goes first:")
+            _out("\nNext, compare it with your other run: put its file or run id in place of "
+                 "OLD.json or NEW.json. The old run goes first:")
             _out(f"  if this is the new run:  {lines[0]}")
             _out(f"  if this is the old run:  {lines[1]}")
     return EXIT_OK
