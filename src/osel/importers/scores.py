@@ -44,7 +44,7 @@ from typing import Any
 
 from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
-from osel.record import RunRecord
+from osel.record import ROW_NUMBER_IDS, RunRecord
 from osel.schema import Example
 
 _METRIC_REF = "osel.importers.scores:FileScore"
@@ -64,8 +64,11 @@ MAX_GZIP_BYTES = 64 * 1024 * 1024
 MAX_GZIP_LINES = 500_000  # CSV, TSV and JSON Lines
 MAX_GZIP_OBJECTS = 1_000_000  # "{" and "[" characters in JSON and JSON Lines
 _LOWER_WORDS = frozenset(
-    "latency latencies cost costs error errors loss losses time times token tokens".split()
+    "latency latencies cost costs error errors loss losses time times runtime duration durations "
+    "token tokens".split()
 )
+# "token_f1", "on_time" and "error_free" hold a word from the list above, but higher is better.
+_HIGHER_WORDS = re.compile(r"\b(accuracy|f|free|on time|precision|recall)\b")
 _GZIP_MAGIC = b"\x1f\x8b"
 _TSV_SUFFIXES = (".tsv", ".tab")
 
@@ -301,6 +304,18 @@ def _read_json_lines(path: Path, text: str) -> _Rows:
         if not isinstance(row, dict):
             raise InvalidInputError(f"{path}: line {lineno} is not a JSON object")
         rows.append((f"line {lineno}", row))
+    if len(rows) == 1:
+        # A summary such as {"id": ..., "score": ..., "rows": [{"id": ..., "score": ...}]}. A list of chat
+        # messages in the only row shares no key with it and is left alone.
+        only = rows[0][1]
+        paths = [
+            p for p in row_paths(only) if any(only.keys() & r.keys() for r in _get(only, p, p in only, ""))
+        ]
+        if paths:
+            raise InvalidInputError(
+                f"{path}: this is one JSON object, not one row per question; it holds arrays of objects at "
+                f"{show_columns(paths)}. Rename the file to .json and name the one with the rows with --rows"
+            )
     return rows
 
 
@@ -463,7 +478,7 @@ def _column_warnings(column: str, scores: list[float | None], lower_is_better: b
         out.append(f"column {show(column)}: every score is {values[0]:g}; check that it is the right column")
     # "latencyMs" and "total_cost" are read as separate words.
     words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", column).lower())
-    if not lower_is_better and _LOWER_WORDS & set(words):
+    if not lower_is_better and _LOWER_WORDS & set(words) and not _HIGHER_WORDS.search(" ".join(words)):
         from osel.importers import _detect  # imports this module
 
         # Printed only when it is safe to paste into a shell.
@@ -641,11 +656,7 @@ def import_scores(
     record.warnings[:0] = [w for c in wanted for w in _column_warnings(c, read[c][0], c in lower)]
     order = list(places)
     if len(order) > 1 and any(order == [str(i) for i in range(k, k + len(order))] for k in (0, 1)):
-        record.warnings.insert(
-            0,
-            "the ids are just row numbers, so a comparison is only valid if both files list the same "
-            "questions in the same order",
-        )
+        record.warnings.insert(0, ROW_NUMBER_IDS)
     return record
 
 
