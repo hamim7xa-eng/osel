@@ -13,7 +13,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel compare` repeats the import's note that ids are only row numbers.
 - `osel power` explains a rate typed in percent: `--gap 5` suggests 0.05.
 - A run name given where osel needs a run id gets an error that lists the matching ids.
-- `osel import scores` says to put your other run's file in place of `OLD.json` or `NEW.json`.
+- `osel import scores` says to put your other run's file or id in place of `OLD.json` or `NEW.json`.
 
 ### Fixed
 - `osel import scores` read a one-line `.jsonl` summary that contains its own rows as a single question. It now stops and says to use `--rows`.
