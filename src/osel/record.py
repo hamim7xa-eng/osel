@@ -267,8 +267,9 @@ class RunStore:
             )
         named = [r.stem for r in runs if _run_name(r) == ref]
         if named:
+            some = f" (the newest 5 of {len(named)} runs with this name)" if len(named) > 5 else ""
             raise InvalidInputError(
-                f"{ref!r} is a run name, and osel finds runs by file or run id; use the id", named[-5:]
+                f"{ref!r} is a run name, and osel finds runs by file or run id; use the id{some}", named[-5:]
             )
         raise InvalidInputError(f"no run file or stored run matches {ref!r} (store: {self.root})")
 

@@ -75,30 +75,41 @@ def _some_ids(ids: list[str]) -> str:
     return shown + (f" and {len(ids) - 3} more" if len(ids) > 3 else "")
 
 
-def _dataset_change(baseline: RunRecord, current: RunRecord) -> str:
+def _count_ids(n: int) -> str:
+    return "1 id" if n == 1 else f"{n} ids"
+
+
+def _dataset_change(baseline: RunRecord, current: RunRecord, labels: tuple[str, str]) -> str:
     """How the questions of two runs differ, in words; ``osel run show`` prints the identities."""
     b_ids = [str(e["id"]) for e in baseline.examples]
     c_ids = [str(e["id"]) for e in current.examples]
     in_b, in_c = set(b_ids), set(c_ids)
     only_b, only_c = [i for i in b_ids if i not in in_c], [i for i in c_ids if i not in in_b]
     if not only_b and not only_c:
-        return f"dataset changed: both runs have the same {len(in_b)} ids, but the data behind them differs"
+        same = _count_ids(len(in_b))
+        return f"dataset changed: both runs have the same {same}, but their dataset fingerprints differ"
+    shared = len(in_b & in_c)
     text = (
-        f"dataset changed: {len(in_b & in_c)} ids are in both runs "
-        f"(the baseline has {len(in_b)}, the current run {len(in_c)})"
+        f"dataset changed: {_count_ids(shared)} {'is' if shared == 1 else 'are'} in both runs "
+        f"({labels[0]} has {len(in_b)}, {labels[1]} {len(in_c)})"
     )
     if only_b:
-        text += f"; only in the baseline: {_some_ids(only_b)}"
+        text += f"; only in {labels[0]}: {_some_ids(only_b)}"
     if only_c:
-        text += f"; only in the current run: {_some_ids(only_c)}"
+        text += f"; only in {labels[1]}: {_some_ids(only_c)}"
     return text
 
 
-def compatibility_issues(baseline: RunRecord, current: RunRecord) -> list[str]:
+def compatibility_issues(
+    baseline: RunRecord,
+    current: RunRecord,
+    labels: tuple[str, str] = ("the baseline", "the current run"),
+) -> list[str]:
+    """Why two runs cannot be compared. ``labels`` name the two runs in the messages."""
     issues: list[str] = []
     b_id, c_id = baseline.dataset.get("identity"), current.dataset.get("identity")
     if b_id != c_id:
-        issues.append(_dataset_change(baseline, current))
+        issues.append(_dataset_change(baseline, current, labels))
     for name in sorted(set(baseline.metrics) & set(current.metrics)):
         bv = baseline.metrics[name].get("version")
         cv = current.metrics[name].get("version")

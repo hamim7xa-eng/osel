@@ -160,7 +160,7 @@ file exits 2.
 
 ```text
 error: runs are not comparable
-  - dataset changed: both runs have the same 40 ids, but the data behind them differs
+  - dataset changed: both runs have the same 40 ids, but their dataset fingerprints differ
 ```
 Exit code 2. osel refuses to compare runs on different data instead of reporting a misleading delta.
 

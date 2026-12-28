@@ -64,8 +64,63 @@ def test_same_ids_with_other_content() -> None:
     with pytest.raises(IncompatibleRunsError) as info:
         compare_runs(_evaluate("old"), _evaluate("new"))
     assert info.value.details == [
-        "dataset changed: both runs have the same 6 ids, but the data behind them differs"
+        "dataset changed: both runs have the same 6 ids, but their dataset fingerprints differ"
     ]
+
+
+def test_one_shared_id_and_long_ids(tmp_path, capsys) -> None:
+    old = _import(tmp_path, ["a", "x" * 60], "old")
+    new = _import(tmp_path, ["a", "y" * 61], "new")
+    capsys.readouterr()
+    assert main(["compare", old, new]) == 2
+    err = capsys.readouterr().err
+    assert "dataset changed: 1 id is in both runs" in err
+    assert f"only in the baseline: '{'x' * 60}';" in err
+    assert err.rstrip().endswith(f"only in the current run: '{'y' * 60}'...")
+
+
+def test_html_report_names_ids_when_the_dataset_changed(tmp_path) -> None:
+    """docs/html-report.md says so."""
+    old, new = _import(tmp_path, ["a", "b"], "old"), _import(tmp_path, ["a", "secret-id"], "new")
+    page = tmp_path / "r.html"
+    args = ["--allow-incompatible", "--html", str(page), "--html-max-examples", "0"]
+    assert main(["compare", old, new, *args]) == 0
+    assert "secret-id" in page.read_text("utf-8")
+
+
+def _scored(ids):
+    rows = [{"id": i, "input": i, "reference": "a"} for i in ids]
+    return osel.evaluate(rows, predictions=dict.fromkeys(ids, "a"), metrics=["exact_match"], name="t")
+
+
+@pytest.mark.parametrize("side", ["baseline", "current"])
+def test_repeated_runs_name_the_run_that_differs(side) -> None:
+    same, other = [_scored("ab") for _ in range(3)], _scored("ac")
+    baselines, currents = [same[0], same[1]], [same[2]]
+    (baselines if side == "baseline" else currents).append(other)
+    with pytest.raises(IncompatibleRunsError) as info:
+        compare_repeated(baselines, currents)
+    first, last = f"baseline run {same[0].run_id}", f"{side} run {other.run_id}"
+    assert info.value.details == [
+        f"dataset changed: 1 id is in both runs ({first} has 2, {last} 2); "
+        f"only in {first}: 'b'; only in {last}: 'c'"
+    ]
+
+
+@pytest.mark.parametrize("count", [2, 5, 7])
+def test_a_shared_run_name_lists_the_newest_ids(tmp_path, count) -> None:
+    from osel.errors import InvalidInputError
+    from osel.record import RunStore, save_run
+
+    store = RunStore(tmp_path / "s")
+    for n in range(count):
+        run = _scored("ab")
+        run.run_id, run.created_at = f"r{n}", f"2026-01-0{n + 1}T00:00:00Z"
+        save_run(run, tmp_path / "s" / f"r{n}.json")
+    with pytest.raises(InvalidInputError) as info:
+        store.resolve("t")
+    assert info.value.details == [f"r{n}" for n in range(count)][-5:]
+    assert ("the newest 5 of 7 runs" in str(info.value)) is (count == 7)
 
 
 def test_a_run_name_is_explained(tmp_path, capsys) -> None:
@@ -94,24 +149,55 @@ def test_import_hint_works_with_a_store_that_starts_with_a_dash(tmp_path, monkey
     assert main([str(stored) if a == "OLD.json" else a for a in args]) == 0
 
 
-def test_a_one_line_summary_with_its_own_rows_is_refused(tmp_path, capsys) -> None:
-    path = tmp_path / "s.jsonl"
-    rows = [{"id": "a", "score": 1}, {"id": "b", "score": 0}]
-    path.write_text(json.dumps({"id": "all", "score": 0.5, "rows": rows}), "utf-8")
-    store = ["--store", str(tmp_path / "s")]
-    assert main([*store, "import", "scores", str(path)]) == 2
-    err = capsys.readouterr().err
-    assert "'rows'" in err and "--rows" in err
-    chat = {"id": "a", "score": 1, "messages": [{"role": "user", "content": "hi"}]}
-    path.write_text(json.dumps(chat), "utf-8")
-    assert main([*store, "import", "scores", str(path)]) == 0
+ONE_ROW = {"id": "q1", "score": 1}
+SCORED = [{"id": "d1", "score": 0.9}, {"id": "d2", "score": 0.4}]
+
+
+@pytest.mark.parametrize(
+    ("extra", "where"),
+    [
+        ({"contexts": SCORED}, "'contexts'"),
+        ({"messages": [{"id": "m1", "role": "user", "content": "hi"}]}, "'messages'"),
+        ({"output": {"tool_calls": [{"id": "c1", "name": "search"}]}}, "'output.tool_calls'"),
+        ({"votes": SCORED}, "'votes'"),
+        ({"metrics": [{"name": "f1", "score": 0.5}]}, "'metrics'"),
+        ({"steps": [{"id": 1, "text": "add"}]}, "'steps'"),
+        ({"input": [{"id": "i1", "text": "hi"}]}, "'input'"),
+        ({"rows": SCORED}, "'rows'"),  # a real summary of its own rows
+        ({"messages": [{"role": "user", "content": "hi"}]}, None),
+        ({"tags": ["a"], "rows": []}, None),
+    ],
+)
+def test_a_single_row_with_a_list_is_imported_with_a_note(tmp_path, capsys, extra, where) -> None:
+    path, out = tmp_path / "one.jsonl", tmp_path / "one.run.json"
+    path.write_text(json.dumps({**ONE_ROW, **extra}), "utf-8")
+    assert main(["--store", str(tmp_path / "s"), "import", "scores", str(path), "-o", str(out)]) == 0
+    text = capsys.readouterr().out
+    run = json.loads(out.read_text("utf-8"))
+    assert [(e["id"], e["scores"]) for e in run["examples"]] == [("q1", {"score": 1.0})]
+    if where is None:
+        assert "also holds a list" not in text
+    else:
+        assert f"that row also holds a list at {where}. Only if your questions are in such a list" in text
+
+
+def test_two_rows_with_lists_get_no_note(tmp_path, capsys) -> None:
+    path = tmp_path / "two.jsonl"
+    rows = [{**ONE_ROW, "contexts": SCORED}, {"id": "q2", "score": 0, "contexts": SCORED}]
+    path.write_text("\n".join(map(json.dumps, rows)), "utf-8")
+    assert main(["--store", str(tmp_path / "s"), "import", "scores", str(path)]) == 0
+    assert "also holds a list" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("column", "noted"),
     [
-        ("token_f1", False), ("on_time", False), ("error_free", False),
+        ("token_f1", False), ("token_f1_macro", False), ("on_time", False), ("on_time_rate", False),
+        ("error_free", False), ("runtime_pass", False), ("within_runtime", False),
+        ("duration_correct", False), ("duration_match", False), ("accuracy", False),
         ("runtime", True), ("durationMs", True), ("time_on_task", True), ("tokens", True),
+        ("accuracy_loss", True), ("f1_loss", True), ("f1_error", True), ("accuracy_cost", True),
+        ("precision_errors", True), ("recall_latency", True), ("time_to_accuracy", True),
     ],
 )
 def test_lower_is_better_note_reads_the_whole_name(tmp_path, capsys, column, noted) -> None:
@@ -128,6 +214,26 @@ def test_compare_repeats_the_row_number_note(tmp_path, capsys) -> None:
     assert capsys.readouterr().out.count("the ids are just row numbers") == 1
     assert main(["compare", *named]) == 0
     assert "row numbers" not in capsys.readouterr().out
+
+
+def test_compare_repeats_the_row_number_note_from_either_run() -> None:
+    from osel.record import ROW_NUMBER_IDS
+
+    for noted in (0, 1):
+        runs = [_scored("ab"), _scored("ab")]
+        runs[noted].warnings.append(ROW_NUMBER_IDS)
+        assert compare_runs(*runs).warnings.count(ROW_NUMBER_IDS) == 1
+
+
+def test_the_rows_command_works_with_a_store_that_starts_with_a_dash(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "s.json").write_text(json.dumps({"rows": SCORED}), "utf-8")
+    assert main(["--store=-st", "import", "scores", "s.json"]) == 2
+    command = next(line for line in capsys.readouterr().err.splitlines() if line.startswith("  osel "))
+    args = shlex.split(command)[1:]
+    assert "--store=-st" in args
+    assert main(args) == 0
+    assert list((tmp_path / "-st").glob("*.json"))
 
 
 def test_a_failure_only_in_a_later_baseline_run_is_reported() -> None:

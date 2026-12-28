@@ -92,7 +92,7 @@ exit 1
 
 ```text
 error: runs are not comparable
-  - dataset changed: both runs have the same 200 ids, but the data behind them differs
+  - dataset changed: both runs have the same 200 ids, but their dataset fingerprints differ
 exit 2
 ```
 

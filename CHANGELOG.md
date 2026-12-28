@@ -13,10 +13,10 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel compare` repeats the import's note that ids are only row numbers.
 - `osel power` explains a rate typed in percent: `--gap 5` suggests 0.05.
 - A run name given where osel needs a run id gets an error that lists the matching ids.
+- `osel import scores` adds a note when a `.jsonl` file has a single row that itself holds a list of rows. The import is otherwise unchanged.
 - `osel import scores` says to put your other run's file or id in place of `OLD.json` or `NEW.json`.
 
 ### Fixed
-- `osel import scores` read a one-line `.jsonl` summary that contains its own rows as a single question. It now stops and says to use `--rows`.
 - The commands that `osel import scores` prints work when the `--store` folder name starts with `-`.
 - The "lower is better?" note no longer appears for names such as `token_f1`, `on_time` and `error_free`, and now appears for `runtime` and `duration`.
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
