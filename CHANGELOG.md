@@ -22,9 +22,14 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs
+- Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.
+
+### Maintenance
+- Running `research/power-table/build_table.py` again keeps the benchmark power page's title and description.
+- A test now checks that the install pins in `examples/` and `integrations/` match the package version.
 
 ## [0.1.0a8] — 2026-12-24
 
