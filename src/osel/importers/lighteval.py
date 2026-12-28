@@ -128,8 +128,10 @@ def _read_parquet(path: Path) -> list[dict[str, Any]]:
         else:
             columns = [c for c in _LEGACY_COLUMNS if c in names]
         rows: list[dict[str, Any]] = pq.read_table(path, columns=columns).to_pylist()
-    except (OSError, ValueError, TypeError) as exc:  # pyarrow's errors derive from these
+    except (OSError, ValueError, TypeError, RecursionError) as exc:  # pyarrow's errors derive from these
         raise InvalidInputError(f"cannot read {path} as Parquet: {exc}") from exc
+    if _jsonio.too_deep(rows):
+        raise InvalidInputError(f"{path}: nested too deeply (over {_jsonio.MAX_DEPTH} levels)")
     return rows
 
 
@@ -197,6 +199,8 @@ def _literal(value: Any, column: str, row: int, path: Path) -> Any:
             f"{where} is the string {value[:80]!r}, which is not a "
             "Python literal osel can read (lighteval 0.3-0.7 store every cell as str(value))"
         ) from None
+    if _jsonio.too_deep(parsed):
+        raise InvalidInputError(f"{where} is nested too deeply (over {_jsonio.MAX_DEPTH} levels)")
     return _plain(parsed, where)
 
 

@@ -9,6 +9,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
 
 ### Fixed
+- Input nested over 200 levels is refused with a clear message and exit code 2 on every Python version and operating system. osel relied on Python's own limit, which differs: Python 3.14 on Linux accepts 100,000 levels. JSON, JSON Lines, YAML configs, DeepEval and lighteval data and examples passed from Python all use the same limit, and a deeply nested prediction no longer stops a run.
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs

@@ -72,12 +72,19 @@ def load_predictions(path: Path, encoding: str = "utf-8") -> dict[str, Any]:
 
 
 def _json_safe(value: Any) -> tuple[Any, bool]:
-    """Return (value, True) if JSON-serializable, else (repr(value), False)."""
+    """Return (value, True) if JSON-serializable, else (repr(value), False).
+
+    Data nested deeper than osel reads back is replaced by a note: ``repr`` could fail on it too.
+    """
+    note = f"<nested over {_jsonio.MAX_DEPTH} levels>"
     try:
-        json.dumps(value)
-    except (TypeError, ValueError):
-        return repr(value)[:MAX_ERROR_CHARS], False
-    return value, True
+        try:
+            json.dumps(value)
+        except (TypeError, ValueError):
+            return repr(value)[:MAX_ERROR_CHARS], False
+    except RecursionError:
+        return note, False
+    return (note, False) if _jsonio.too_deep(value) else (value, True)
 
 
 def _make_run_id(created: datetime, payload: str) -> str:
