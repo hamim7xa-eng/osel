@@ -8,6 +8,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Added
 - The leaderboard audit includes a MathArena converter and [separate AIME 2025 results](research/leaderboard-audit/results-matharena/README.md) for models with complete first attempts (#114).
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+- Python 3.14 is tested in CI on Linux, macOS and Windows and declared supported (#86, #49, by @chenxiaokeng666-prog).
 - `osel compare BASELINE CURRENT --format markdown` prints the comparison as a Markdown table for a pull request comment, with the same result labels, notes and warnings as the text output (#85, by @chenxiaokeng666-prog).
 - `osel compare` prints Cohen's `d_z` (mean of current − baseline over its standard deviation), and `--json` has it as `effect_size`. It is `null`, with no text line, when fewer than two examples are paired (n < 2) or every paired difference is the same (#76, by @chenxiaokeng666-prog).
 - `osel compare` and `osel check` with `--paired-method auto` warn when some questions changed, but too few for the exact McNemar p-value to be below 1 − confidence: 1 to 5 changes at 95% confidence (#84, by @chenxiaokeng666-prog).
