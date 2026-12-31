@@ -8,7 +8,7 @@ description: "osel ইনস্টল করুন, সঙ্গে দেওয
 > অনুবাদ: 2026-12-30। মূল ইংরেজি পেজ: [Quick start](../../quickstart.md)।
 
 !!! danger "Config কোড চালাতে পারে — শুধু বিশ্বাসযোগ্য config-ই চালান"
-    একটি osel config Python function (`system:`) বা custom metric-এর নাম দিতে পারে, এবং osel **আপনার অনুমতি নিয়েই সেই কোড import করে চালায়**। osel-এর **কোনো sandbox নেই**। অন্যের config চালানো মানে তার script চালানোর মতোই। অপরিচিতদের config চালাবেন না, আর secret-এ access আছে এমন CI job-এ অবিশ্বস্ত config চালাবেন না।
+    একটি osel config Python function (`system:`) বা custom metric-এর নাম দিতে পারে, এবং osel **আপনার user account-এর সমস্ত access ব্যবহার করে সেই কোড import করে চালায়**। osel-এর **কোনো sandbox নেই**। অন্যের config চালানো মানে তার script চালানোর মতোই। অপরিচিতদের config চালাবেন না, আর secret-এ access আছে এমন CI job-এ অবিশ্বস্ত config চালাবেন না।
 
 ## ইনস্টল
 
@@ -59,7 +59,7 @@ osel compare baseline.json current.json
     - 2 metrics compared, each at 95% confidence: if nothing really changed, the chance that at least one interval excludes 0 by noise alone is about 9.8% (if metrics were independent; up to 10.0% otherwise). Decide on one primary metric in advance.
 ```
 
-`n` column দুটি run-এই score পাওয়া example গোনে। "CI includes 0" মানে মাত্র 10টি example দিয়ে এই পতনকে 95% confidence-এ noise থেকে আলাদা করা যায় না। আসল সিদ্ধান্তের জন্য আরও বেশি example ব্যবহার করুন। Warning-গুলোও একই কথা বলে, আর মনে করিয়ে দেয় দুটি metric একসঙ্গে দেখলে ভুল alarm-এর সম্ভাবনা বাড়ে। দেখুন [statistics](../../statistics.md)।
+প্রতিটি metric-এর জন্য `n` column দুটি run-এই score পাওয়া example গোনে। "CI includes 0" মানে মাত্র 10টি example দিয়ে এই পতনকে 95% confidence-এ noise থেকে আলাদা করা যায় না। আসল সিদ্ধান্তের জন্য আরও বেশি example ব্যবহার করুন। Warning-গুলোও একই কথা বলে, আর মনে করিয়ে দেয় দুটি metric একসঙ্গে দেখলে ভুল alarm-এর সম্ভাবনা বাড়ে। দেখুন [statistics](../../statistics.md)।
 
 CI-এর মতো gate করুন:
 
