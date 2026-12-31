@@ -51,6 +51,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
 from osel.record import RunRecord
 from osel.schema import Example
@@ -110,13 +111,11 @@ def _read(path: Path, encoding: str) -> dict[str, Any]:
     except (OSError, UnicodeDecodeError) as exc:
         raise InvalidInputError(f"cannot read {path}: {exc}") from exc
     try:
-        data = json.loads(text)
+        data = _jsonio.loads(text)
     except json.JSONDecodeError as exc:
         raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
-    except ValueError as exc:  # e.g. an integer with more digits than Python allows
+    except ValueError as exc:  # nested too deeply, or an integer with more digits than Python allows
         raise InvalidInputError(f"{path}: not valid JSON ({exc})") from None
-    except RecursionError:
-        raise InvalidInputError(f"{path}: JSON is nested too deeply") from None
     if not isinstance(data, dict):
         raise InvalidInputError(f"{path}: expected a JSON object (a DeepEval test run)")
     return data
@@ -323,6 +322,8 @@ def _contradiction(cases: list[_Case], name: str, higher: bool) -> str | None:
 
 def _check_encodable(data: Any, where: str) -> None:
     """Refuse lone surrogates and pathologically deep nesting up front (they break hashing)."""
+    if _jsonio.too_deep(data):
+        raise InvalidInputError(f"{where}: nested too deeply (over {_jsonio.MAX_DEPTH} levels)")
     try:
         json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
     except UnicodeEncodeError:

@@ -157,7 +157,13 @@ def dataset_from_records(records: Any, path: str = "<memory>") -> Dataset:
     """
     if isinstance(records, (str, bytes)) or not hasattr(records, "__iter__"):
         raise InvalidInputError("examples must be an iterable of dicts")
-    dataset, errors = _build(path, list(enumerate(records, start=1)), [])
+    rows = list(enumerate(records, start=1))
+    deep = [
+        RowError(row, f"nested too deeply (over {_jsonio.MAX_DEPTH} levels)")
+        for row, record in rows
+        if _jsonio.too_deep(record)
+    ]
+    dataset, errors = (None, deep) if deep else _build(path, rows, [])
     if dataset is None:
         raise InvalidInputError(
             f"examples are invalid ({len(errors)} problem(s))", [str(e) for e in errors]

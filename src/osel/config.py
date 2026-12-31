@@ -63,7 +63,9 @@ def _parse_file(path: Path) -> Any:
         if path.suffix.lower() == ".json":
             return _jsonio.loads(text)
         return yaml.safe_load(text)
-    except (ValueError, RecursionError, yaml.YAMLError) as exc:
+    except RecursionError:
+        raise InvalidInputError(f"cannot parse config {path}: nested too deeply") from None
+    except (ValueError, yaml.YAMLError) as exc:
         hint = ""
         if isinstance(exc, yaml.YAMLError) and any(
             "\t" in line[: len(line) - len(line.lstrip(" \t"))]
@@ -76,6 +78,8 @@ def _parse_file(path: Path) -> Any:
 def config_from_mapping(raw: Any, base_dir: Path) -> EvalConfig:
     if not isinstance(raw, dict):
         raise InvalidInputError("config must be a mapping (key: value pairs)")
+    if _jsonio.too_deep(raw):
+        raise InvalidInputError(f"config is nested too deeply (over {_jsonio.MAX_DEPTH} levels)")
     problems: list[str] = []
     unknown = sorted(set(raw) - ALLOWED_KEYS)
     if unknown:

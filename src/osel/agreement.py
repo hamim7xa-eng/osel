@@ -156,6 +156,7 @@ class _DuplicateKeyError(ValueError):
 def _loads(path: Path, text: str, where: str = "") -> Any:
     """json.loads that rejects duplicate object keys (the last one would silently win)."""
     try:
+        _jsonio.check_depth(text, _jsonio.MAX_RUN_DEPTH)  # the file may be a run
         return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except _DuplicateKeyError as exc:
         raise InvalidInputError(f"{path}{where}: duplicate key {exc.key!r} in a JSON object") from None

@@ -199,7 +199,7 @@ def load_run(path: str | Path) -> RunRecord:
     if not p.is_file():
         raise InvalidInputError(f"run file not found: {p}")
     try:
-        data = _jsonio.loads(p.read_text(encoding="utf-8"))
+        data = _jsonio.loads(p.read_text(encoding="utf-8"), max_depth=_jsonio.MAX_RUN_DEPTH)
     except ValueError as exc:
         raise InvalidInputError(f"run file {p} is not valid JSON: {exc}") from exc
     return RunRecord.from_dict(data)
@@ -226,7 +226,8 @@ class RunStore:
 
         def created(p: Path) -> str:
             try:
-                value = json.loads(p.read_text(encoding="utf-8")).get("created_at", "")
+                text = p.read_text(encoding="utf-8")
+                value = _jsonio.loads(text, max_depth=_jsonio.MAX_RUN_DEPTH).get("created_at", "")
             except (OSError, ValueError, AttributeError):
                 return ""
             return value if isinstance(value, str) else ""
